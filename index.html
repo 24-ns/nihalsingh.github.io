@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Meta: basic setup for encoding and mobile responsiveness -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+  <title>To-Do — Themed Vanilla JS App</title>
+
+  <!-- =========================
+       THEME + LAYOUT (CSS)
+       ========================= -->
+  <style>
+    /* -------------------------
+       Theme variables:
+       Change these to match your landing page theme.
+       ------------------------- */
+    :root {
+      --bg: #0f172a;           /* page background (e.g., slate-900) */
+      --card: #111827;         /* cards/panels */
+      --primary: #22c55e;      /* main accent (green-500) */
+      --primary-600: #16a34a;  /* darker accent (hover/gradient) */
+      --text: #e5e7eb;         /* primary text color */
+      --muted: #9ca3af;        /* secondary/subtle text */
+      --border: #1f2937;       /* card borders/dividers */
+      --danger: #ef4444;       /* remove/delete */
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+      --radius: 16px;          /* rounded corners */
+      --shadow: 0 10px 25px rgba(0,0,0,.25); /* soft drop shadow */
+    }
+
+    /* Reset-ish + base */
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background:
+        /* subtle radial accents for modern feel */
+        radial-gradient(1200px 600px at 10% -10%, rgba(34,197,94,.15), transparent 60%),
+        radial-gradient(1200px 600px at 110% 10%, rgba(34,197,94,.12), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.4;
+
+      /* 3-row grid layout: header / main / footer */
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: 100vh;
+    }
+
+    /* -------- Header -------- */
+    .app-header {
+      padding: 32px 20px 10px;
+      text-align: center;
+    }
+    .app-header h1 {
+      margin: 0;
+      font-size: 2rem;
+      letter-spacing: .5px;
+    }
+    .subtitle { color: var(--muted); margin-top: 6px; }
+
+    /* -------- Main container -------- */
+    .container {
+      max-width: 720px;        /* content width cap */
+      margin: 0 auto;
+      padding: 16px 20px 0;
+      width: 100%;
+    }
+
+    /* Input row: text input + Add button */
+    .input-row {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 1fr auto; /* input grows, button fixed */
+      gap: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Task input field */
+    #taskInput {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      outline: none; /* remove blue outline; rely on border color */
+    }
+    #taskInput::placeholder { color: var(--muted); }
+
+    /* Add button */
+    #addBtn {
+      background: linear-gradient(180deg, var(--primary), var(--primary-600));
+      color: #06140a; /* high contrast text on green */
+      border: none;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform .05s ease;
+    }
+    #addBtn:active { transform: translateY(1px); }
+
+    /* Task list UL container */
+    .task-list {
+      list-style: none;
+      margin: 16px 0 0;
+      padding: 0;
+      display: grid;
+      gap: 10px; /* space between tasks */
+    }
+
+    /* Single task LI */
+    .task {
+      display: grid;
+      grid-template-columns: auto 1fr auto; /* checkbox | label | remove */
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transition: background .2s ease, border-color .2s ease;
+    }
+
+    /* Checkbox styling (uses native accent-color) */
+    .task .checkbox {
+      width: 20px; height: 20px;
+      cursor: pointer;
+      accent-color: var(--primary); /* native checkbox tint */
+    }
+
+    /* Task label text */
+    .task .label {
+      word-break: break-word; /* long text wraps nicely */
+    }
+
+    /* Completed state: line-through + muted color */
+    .task.completed .label {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    /* Remove button per task */
+    .task .remove-btn {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+    }
+
+    /* -------- Footer: stats + filters + clear -------- */
+    .app-footer {
+      max-width: 720px;
+      width: 100%;
+      margin: 16px auto 24px;
+      padding: 0 20px;
+      color: var(--muted);
+      display: grid;
+      grid-template-columns: 1fr auto auto; /* stats | filters | clear */
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* Filter pill group */
+    .filters {
+      display: inline-flex;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px;
+    }
+
+    .filter-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 8px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: var(--primary);
+      color: #06140a;
+      font-weight: 600;
+    }
+
+    /* Clear completed button */
+    .link-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--muted);
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+
+    /* Responsive footer layout */
+    @media (max-width: 540px) {
+      .app-footer {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- =========================
+       HEADER
+       ========================= -->
+  <header class="app-header">
+    <h1>To-Do</h1>
+    <p class="subtitle">Stay on track. One task at a time.</p>
+  </header>
+
+  <!-- =========================
+       MAIN CONTENT
+       ========================= -->
+  <main class="container">
+    <!-- Input row: text field + Add button -->
+    <section class="input-row" aria-label="Add new task">
+      <!-- Text input for task title -->
+      <input id="taskInput" type="text" placeholder="Add a new task..." autocomplete="off" />
+      <!-- Add button to create a task -->
+      <button id="addBtn" aria-label="Add task">Add</button>
+    </section>
+
+    <!-- Task list container (UL). Items are injected via JS -->
+    <ul id="taskList" class="task-list" aria-live="polite"></ul>
+  </main>
+
+  <!-- =========================
+       FOOTER: stats + filters + clear
+       ========================= -->
+  <footer class="app-footer">
+    <!-- Live stats text: "X tasks • Y completed" -->
+    <span id="stats">0 tasks</span>
+
+    <!-- Filter buttons: All / Active / Completed -->
+    <div class="filters" role="tablist" aria-label="Task filters">
+      <button class="filter-btn active" data-filter="all" role="tab" aria-selected="true">All</button>
+      <button class="filter-btn" data-filter="active" role="tab" aria-selected="false">Active</button>
+      <button class="filter-btn" data-filter="completed" role="tab" aria-selected="false">Completed</button>
+    </div>
+
+    <!-- Clear all completed tasks -->
+    <button id="clearCompleted" class="link-btn">Clear completed</button>
+  </footer>
+
+  <!-- =========================
+       APP LOGIC (JavaScript)
+       ========================= -->
+  <script>
+    /* =======================================================
+       ELEMENT HOOKS
+       Grab references to important DOM nodes once.
+       ======================================================= */
+    const input = document.getElementById('taskInput');
+    const addBtn = document.getElementById('addBtn');
+    const list = document.getElementById('taskList');
+    const stats = document.getElementById('stats');
+    const clearCompletedBtn = document.getElementById('clearCompleted');
+    const filterButtons = document.querySelectorAll('.filter-btn');
+
+    /* =======================================================
+       STATE
+       tasks: in-memory array of task objects
+       - id: unique identifier (number/string)
+       - text: the task label
+       - done: boolean (completed or not)
+       currentFilter: 'all' | 'active' | 'completed'
+       ======================================================= */
+    let tasks = [];
+    let currentFilter = 'all';
+
+    /* Generate a unique id using timestamp + random hex.
+       In a real app you might use crypto.randomUUID() (modern browsers). */
+    const uid = () => Date.now() + Math.random().toString(16).slice(2);
+
+    /* =======================================================
+       RENDER
+       Rebuild the visible list based on tasks[] and filter.
+       Also updates the stats text.
+       ======================================================= */
+    function render() {
+      // Clear current list content
+      list.innerHTML = '';
+
+      // Filter tasks based on the current filter
+      const filtered = tasks.filter(t =>
+        currentFilter === 'all' ? true :
+        currentFilter === 'active' ? !t.done :
+        t.done
+      );
+
+      // Build each <li> and append
+      for (const t of filtered) {
+        const li = document.createElement('li');
+        li.className = `task${t.done ? ' completed' : ''}`;
+        li.dataset.id = t.id; // store id for reference (not strictly needed here)
+
+        // Checkbox to toggle completion
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = 'checkbox';
+        checkbox.checked = t.done;
+        checkbox.addEventListener('change', () => toggleTask(t.id));
+
+        // Task label (text content)
+        const label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = t.text;
+
+        // Remove button to delete this task
+        const removeBtn = document.createElement('button');
+        removeBtn.className = 'remove-btn';
+        removeBtn.textContent = 'Remove';
+        removeBtn.addEventListener('click', () => removeTask(t.id));
+
+        // Compose the <li>
+        li.appendChild(checkbox);
+        li.appendChild(label);
+        li.appendChild(removeBtn);
+
+        // Add to the list
+        list.appendChild(li);
+      }
+
+      // Update stats text
+      const total = tasks.length;
+      const completed = tasks.filter(t => t.done).length;
+      stats.textContent = `${total} task${total !== 1 ? 's' : ''} • ${completed} completed`;
+    }
+
+    /* =======================================================
+       ACTIONS (state mutations)
+       - addTask: create new task from text
+       - toggleTask: invert 'done' for a given id
+       - removeTask: delete task by id
+       - setFilter: switch current filter + button UI
+       - clearCompleted: bulk remove done tasks
+       ======================================================= */
+
+    function addTask(text) {
+      const trimmed = text.trim();
+      if (!trimmed) return; // ignore empty input
+      tasks.push({ id: uid(), text: trimmed, done: false });
+      input.value = ''; // clear input
+      render();         // re-render UI
+    }
+
+    function toggleTask(id) {
+      // Map to a new array toggling just the matching id
+      tasks = tasks.map(t => t.id === id ? { ...t, done: !t.done } : t);
+      render();
+    }
+
+    function removeTask(id) {
+      // Keep all tasks except the one with matching id
+      tasks = tasks.filter(t => t.id !== id);
+      render();
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      // Visually mark the active filter button
+      filterButtons.forEach(b => {
+        const isActive = b.dataset.filter === filter;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', String(isActive));
+      });
+      render();
+    }
+
+    function clearCompleted() {
+      tasks = tasks.filter(t => !t.done);
+      render();
+    }
+
+    /* =======================================================
+       EVENT LISTENERS
+       - Click on Add
+       - Enter key in input
+       - Click on each filter button
+       - Click on Clear Completed
+       ======================================================= */
+    addBtn.addEventListener('click', () => addTask(input.value));
+
+    // Allow pressing Enter to add a task
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') addTask(input.value);
+    });
+
+    // Filter buttons: All / Active / Completed
+    filterButtons.forEach(btn => {
+      btn.addEventListener('click', () => setFilter(btn.dataset.filter));
+    });
+
+    // Clear completed tasks
+    clearCompletedBtn.addEventListener('click', clearCompleted);
+
+    /* Initial paint */
+    render();
+
+    /* =======================================================
+       OPTIONAL: QUICK START TASKS FOR DEMO (comment out if not needed)
+       ======================================================= */
+    // addTask('Try the theme 🌈');
+    // addTask('Mark me complete ☑️');
+    // addTask('Remove me 🗑️');
+  </script>
+</body>
+</html>
